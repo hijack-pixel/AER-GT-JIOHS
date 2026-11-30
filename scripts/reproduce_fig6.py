@@ -16,9 +16,10 @@ def main() -> None:
                     "control-inference outputs of a run.")
     parser.add_argument("--run-dir", default=str(ROOT / "outputs" / "paper_trained_inference"),
                         help="run directory whose control_inference/ folder is used")
-    parser.add_argument("--recording", default="", help="recording of panel (b) as \"<MouseID>|<OriginalFile>\"")
+    parser.add_argument("--animal", default="",
+                        help="animal whose recordings are shown in panel (b); by default the first animal")
     args = parser.parse_args()
-    path = plot_control_evaluation(args.run_dir, recording=args.recording)
+    path = plot_control_evaluation(args.run_dir, animal=args.animal)
     print(f"Wrote {path}")
 
 

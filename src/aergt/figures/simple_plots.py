@@ -139,19 +139,23 @@ def plot_state_probability_trajectories(run_dir: str | Path, *, points: int = 10
 # Fig. 6 (b-d)
 # --------------------------------------------------------------------------- #
 
-def plot_control_evaluation(run_dir: str | Path, *, recording: str = "") -> Path:
+def plot_control_evaluation(run_dir: str | Path, *, animal: str = "") -> Path:
     """Fig. 6 (b-d): decoding of the pharmacological-control cohort.
 
-    (b) ensemble class-probability trajectory of one control recording (mean
-    softmax over the fold models); (c) class-assignment proportions per animal
-    and overall, with the seizure-class share marked; (d) distribution of the
-    ensemble class probabilities over all control windows with the mean
-    probability and the assignment rate of each class. Panel (a) of the
-    manuscript (a raw IOS trace) is drawn from the raw recording and is not
-    produced here.
+    (b) ensemble class-probability trajectories (mean softmax over the fold
+    models) of every recording of one control animal, shown one after another in
+    the order of the recording identifiers: each recording occupies the time
+    span covered by its windows (40 s for the first window and 8 s for every
+    following one, at 0.2 s per frame), a dashed line marks each boundary, and
+    the intervals between the sessions are omitted; (c) class-assignment
+    proportions per animal and overall, with the seizure-class share marked;
+    (d) distribution of the ensemble class probabilities over all control
+    windows with the mean probability and the assignment rate of each class.
+    Panel (a) of the manuscript (the raw IOS traces of the same recordings) is
+    drawn from the raw recordings and is not produced here.
 
-    ``recording`` selects the recording of panel (b) as ``"<MouseID>|<OriginalFile>"``;
-    by default the first recording (in order of the identifiers) is used.
+    ``animal`` selects the animal of panel (b) by its identifier; by default
+    the first animal (in order of the identifiers) is used.
     """
     run_dir = Path(run_dir)
     control_dir = run_dir / "control_inference"
@@ -170,24 +174,33 @@ def plot_control_evaluation(run_dir: str | Path, *, recording: str = "") -> Path
                                                            re.split(r"(\d+)", str(value))])
 
     animals = order_of(windows["mouse_id"])
-    if recording:
-        mouse_id, original_file = recording.split("|", 1)
-    else:
-        first_animal = windows[windows["mouse_id"] == animals[0]].sort_values(["original_file", "window_index"])
-        mouse_id, original_file = str(first_animal["mouse_id"].iloc[0]), str(first_animal["original_file"].iloc[0])
-    selected = windows[(windows["mouse_id"] == mouse_id) & (windows["original_file"] == original_file)].sort_values("window_index")
+    mouse_id = animal or animals[0]
+    if mouse_id not in animals:
+        raise ValueError(f"unknown animal {mouse_id!r}; available: {', '.join(animals)}")
+    animal_rows = windows[windows["mouse_id"] == mouse_id]
+    recordings = order_of(animal_rows["original_file"])
 
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.0))
     ax_b, ax_c, ax_d = axes
 
-    # (b) class-probability trajectory of one recording
-    x = (selected["window_index"].to_numpy(dtype=float) - 1) * 8.0          # window onset in seconds (8-s stride)
-    for name in classes:
-        ax_b.plot(x, selected[f"p_{name}"], color=STATE_COLORS.get(name.capitalize()), lw=1.6, marker="o", ms=2.8,
-                  label=name.capitalize())
-    ax_b.set_xlabel("Time within the recording (s)")
+    # (b) class-probability trajectories of all recordings of one animal, one after another
+    stride_s, window_s = 8.0, 40.0
+    offset, boundaries = 0.0, []
+    for k, original_file in enumerate(recordings):
+        rows = animal_rows[animal_rows["original_file"] == original_file].sort_values("window_index")
+        index = rows["window_index"].to_numpy(dtype=float)
+        x = offset + (index - 1) * stride_s          # window onset in seconds (8-s stride)
+        for name in classes:
+            ax_b.plot(x, rows[f"p_{name}"], color=STATE_COLORS.get(name.capitalize()), lw=1.6, marker="o", ms=2.8,
+                      label=name.capitalize() if k == 0 else "_nolegend_")
+        offset += (index.max() - 1) * stride_s + window_s   # time span covered by the windows of this recording
+        boundaries.append(offset)
+    for boundary in boundaries[:-1]:
+        ax_b.axvline(boundary, color="0.35", ls="--", lw=0.9)
+    ax_b.set_xlim(-stride_s, offset)
+    ax_b.set_xlabel("Time (s); dashed lines separate the recordings")
     ax_b.set_ylabel("Ensemble class probability")
-    ax_b.set_title(f"(b) {mouse_id}, {original_file}", fontsize=10)
+    ax_b.set_title(f"(b) {mouse_id}: {len(recordings)} recordings in a row", fontsize=10)
     ax_b.set_ylim(0.0, 1.02)
     ax_b.legend(fontsize=8, frameon=False)
 
