@@ -14,7 +14,7 @@ function metrics = compute_fig4_ios_state_metrics(cfg)
 %   - connectivity: Pearson correlation between the ROI time series;
 %   - network deviation: 1 - r between the upper-triangle connectivity profiles
 %     of the state and of the animal's baseline segment.
-% With one 20-s segment per state, each animal contributes one observation per
+% With one 40-s segment per state, each animal contributes one observation per
 % state. Cross-animal averages of the clips are returned for display traces
 % only; group connectivity is the average of the per-animal matrices.
 
@@ -27,8 +27,8 @@ state_labels = {'Baseline', 'Seizure', 'Recovery'};
 
 fps = cfg.signal.fps;
 box_half = cfg.signal.box_half;
-fig4_win_len = 200;   % 20 s at 10 Hz
-fig4_win_step = 40;   % 4-s stride; the 200-frame segment holds one window
+fig4_win_len = 200;   % 40 s at 0.2 s per frame
+fig4_win_step = 40;   % 8-s stride; the 200-frame segment holds one window
 if isfield(cfg, 'fig4') && isfield(cfg.fig4, 'display_roi_index')
     main_roi_idx = cfg.fig4.display_roi_index;
 else
@@ -84,7 +84,7 @@ for mouse_idx = 1:num_mice
         mouse_state_trace{mouse_idx, state_idx} = mean(clip, 2, 'omitnan');
         mouse_display_trace{mouse_idx, state_idx} = mean(clip(:, main_roi_idx), 2, 'omitnan');
 
-        % Connectivity of the animal over the whole (single 20-s) segment
+        % Connectivity of the animal over the whole (single 40-s) segment
         mouse_adjacency{mouse_idx, state_idx} = aergt_compute_adjacency(clip);
 
         starts = 1:fig4_win_step:(size(clip, 1) - fig4_win_len + 1);

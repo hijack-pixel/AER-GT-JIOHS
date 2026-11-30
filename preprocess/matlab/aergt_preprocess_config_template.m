@@ -32,14 +32,17 @@ cfg.output.quality_dir = fullfile(repo_root, 'outputs', 'preprocess_quality');
 cfg.output.overwrite = true;
 cfg.output.write_quality_reports = false;
 
+% The analyzed frame stream of the source dataset: 0.2 s per frame (the raw
+% 10-Hz movies are binned 4:4:2 in x, y, and time), 200-frame windows (40 s)
+% with a 40-frame stride (8 s).
 cfg.signal = struct();
-cfg.signal.fps = 10;
-cfg.signal.win_sec = 20;
-cfg.signal.step_sec = 4;
+cfg.signal.fps = 5;
+cfg.signal.win_sec = 40;
+cfg.signal.step_sec = 8;
 cfg.signal.baseline_frames = 100;
 cfg.signal.box_half = 5;
-cfg.signal.low_band_hz = [0.01, 0.1];
-cfg.signal.high_band_hz = [0.1, 0.5];
+cfg.signal.low_band_hz = [0.005, 0.05];
+cfg.signal.high_band_hz = [0.05, 0.25];
 
 cfg.registration = struct();
 cfg.registration.fixed_points = [143, 132; 143, 240];

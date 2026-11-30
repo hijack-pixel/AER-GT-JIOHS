@@ -1,6 +1,6 @@
 """Recording-position sensitivity of the Fig. 4 statistics (block analysis).
 
-The state characterization of the manuscript (Sec. 2.3) uses one 20-s analysis
+The state characterization of the manuscript (Sec. 2.3) uses one 40-s analysis
 segment per recording: the 200 frames that follow the 100-frame normalization
 reference. This script tests whether the two statistics of Fig. 4 - the state
 effect on mean signal amplitude and the state effect on network deviation -
@@ -9,7 +9,7 @@ depend on which part of a recording is analysed.
 On the window-level dataset the analysed unit is a block of consecutive
 analysis windows (five by default): every window keeps the features computed
 from its own 200 frames, and the block statistic is their mean, so that a
-block of five windows spans 36 s of recording (200 + 4 x 40 frames). A block of
+block of five windows spans 72 s of recording (200 + 4 x 40 frames). A block of
 five windows has 29 possible start positions in a 33-window recording; with
 ``--block-windows 1`` single 200-frame windows (33 positions) are evaluated
 instead. Three computations are run on the recordings of the labeled dataset:

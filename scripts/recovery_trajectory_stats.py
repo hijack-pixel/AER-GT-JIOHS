@@ -11,7 +11,7 @@ probability rises with post-injection time:
 
 The post-injection time of a window is the time of its recording as given in
 the recording-times table plus the offset of the window within the recording
-(window index - 1, in strides of 40 frames at 10 Hz, i.e. 4 s).
+(window index - 1, in strides of 40 frames at 0.2 s per frame, i.e. 8 s).
 
 Usage:
     python scripts/recovery_trajectory_stats.py \
@@ -44,7 +44,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from aergt.config import load_config  # noqa: E402
 
-STRIDE_MIN = 40 / 10.0 / 60.0          # 40-frame stride at 10 Hz, in minutes
+STRIDE_MIN = 40 * 0.2 / 60.0          # 40-frame stride at 0.2 s per frame, in minutes
 
 
 def main() -> None:

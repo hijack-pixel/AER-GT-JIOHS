@@ -1,7 +1,7 @@
 function stats = compute_fig4_animal_level_stats(metrics)
 %COMPUTE_FIG4_ANIMAL_LEVEL_STATS Animal-level statistics for Fig. 4 metrics.
 %
-% With one 20-s segment per state each animal contributes exactly one
+% With one 40-s segment per state each animal contributes exactly one
 % observation per state, so the animal (not the window) is the independent
 % statistical unit.
 %

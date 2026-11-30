@@ -15,7 +15,7 @@ run_fig4_ios_state_analysis(cfg)
 ## Analysis
 
 - Animals, folders, and registration landmarks come from `cfg.spec.animals`; the three analyzed recordings of each animal from `cfg.spec.fig4_state_recordings` (one baseline-, one seizure-, and one recovery-labelled recording).
-- Each recording is read for its first 300 frames and normalized against the first 100 frames. The analysis segment is the following 200 frames (frames 101-300, 20 s at 10 Hz) with a three-point median filter.
+- Each recording is read for its first 300 frames and normalized against the first 100 frames. The analysis segment is the following 200 frames (frames 101-300, 40 s at 0.2 s per frame) with a three-point median filter.
 - Signal amplitude: mean normalized intensity over the 22 ROIs.
 - Connectivity: Pearson correlation between the ROI time series of the segment, computed within each animal.
 - Network deviation: `1 - r` between the upper-triangle connectivity profiles of a state segment and the animal's baseline segment.

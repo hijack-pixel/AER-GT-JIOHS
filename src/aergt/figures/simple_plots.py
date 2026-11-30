@@ -181,7 +181,7 @@ def plot_control_evaluation(run_dir: str | Path, *, recording: str = "") -> Path
     ax_b, ax_c, ax_d = axes
 
     # (b) class-probability trajectory of one recording
-    x = (selected["window_index"].to_numpy(dtype=float) - 1) * 4.0          # window onset in seconds (4-s stride)
+    x = (selected["window_index"].to_numpy(dtype=float) - 1) * 8.0          # window onset in seconds (8-s stride)
     for name in classes:
         ax_b.plot(x, selected[f"p_{name}"], color=STATE_COLORS.get(name.capitalize()), lw=1.6, marker="o", ms=2.8,
                   label=name.capitalize())

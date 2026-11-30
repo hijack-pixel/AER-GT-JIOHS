@@ -2,7 +2,7 @@
 
 Code for the manuscript "Explainable Graph Network Decoding of Post-Ictal Recovery from Intrinsic Optical Signals in a Mouse Epilepsy Model".
 
-AER-GT (Attention-Entropy-Regularized Graph Transformer) decodes baseline, seizure, and post-ictal recovery states from widefield intrinsic optical signal (IOS) recordings of awake, head-fixed mice. Each 20-s window of a recording is represented as a graph of 22 cortical ROIs with six IOS features per ROI; the model combines topology-guided aggregation with a global self-attention encoder and an attention-entropy readout, and is trained in two stages (self-supervised node-masking pretraining on unlabeled normative-baseline recordings, then supervised fine-tuning) under subject-level five-fold cross-validation.
+AER-GT (Attention-Entropy-Regularized Graph Transformer) decodes baseline, seizure, and post-ictal recovery states from widefield intrinsic optical signal (IOS) recordings of awake, head-fixed mice. Each 40-s window of a recording is represented as a graph of 22 cortical ROIs with six IOS features per ROI; the model combines topology-guided aggregation with a global self-attention encoder and an attention-entropy readout, and is trained in two stages (self-supervised node-masking pretraining on unlabeled normative-baseline recordings, then supervised fine-tuning) under subject-level five-fold cross-validation.
 
 The private animal data are not included. The repository is organized so that the complete pipeline runs when the processed `.mat` graph samples are placed under `data/private/`.
 

@@ -1,8 +1,8 @@
 """Frame-level motion and stability quantification (Sec. 2.10 / Sec. 3.5).
 
 For every recording named in the out-of-fold predictions of a run (the window
-with index k covers frames (k - 1) * 40 + 1 to (k - 1) * 40 + 200, i.e. 20 s at
-10 Hz with the 4-s stride of Sec. 2.2) the raw frames are read and the two
+with index k covers frames (k - 1) * 40 + 1 to (k - 1) * 40 + 200, i.e. 40 s at
+0.2 s per frame with the 8-s stride of Sec. 2.2) the frames are read and the two
 consecutive-frame quantities are computed for every pair of neighbouring frames
 of the recording:
 

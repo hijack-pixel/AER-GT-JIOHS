@@ -3,7 +3,7 @@
 Implements the evaluation described in the manuscript:
 
 * control recordings are preprocessed with the pipeline of Sec. 2.2
-  (registration, within-recording normalization, 20-s windows with a 4-s stride,
+  (registration, within-recording normalization, 40-s windows with an 8-s stride,
   six-dimensional node features, correlation-derived adjacency) by
   ``preprocess/matlab/export_control_samples.m``;
 * each control window is standardized with the per-fold scaler and decoded by

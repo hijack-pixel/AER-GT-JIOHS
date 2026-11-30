@@ -1,6 +1,6 @@
 # MATLAB Preprocessing
 
-This folder converts raw widefield IOS TIFF recordings into the AER-GT graph samples of Sec. 2.2 (ROI-wise graph construction). The raw recordings are not part of the repository.
+This folder converts widefield IOS TIFF recordings into the AER-GT graph samples of Sec. 2.2 (ROI-wise graph construction). The raw recordings are not part of the repository. The recordings read here are the analyzed frame stream of the source dataset: 1500 frames per 5-min session after the 4:4:2 binning in x, y, and time, i.e. 0.2 s per frame.
 
 ## Specification tables
 
@@ -48,8 +48,8 @@ Each output `.mat` file contains one `AERT_Sample` structure (`NodeFeats`, `Adja
 1. Registration: a similarity transform maps the two landmarks of the common cortical template onto the animal's landmarks and places the 22 ROI centers (11 x 11 pixel boxes) in the recording. The unlabeled cohorts use the equivalent affine transform (`aergt_map_rois_affine.m`).
 2. ROI time series: mean intensity of each box per frame.
 3. Normalization: percent intensity change against the mean of the first 100 frames of the recording.
-4. Windows: 20 s (200 frames at 10 Hz) with a 4-s stride (40 frames); a recording of N frames yields `floor((N - 200) / 40) + 1` windows, each inheriting the reference label of its recording.
-5. Node features per ROI and window: mean, standard deviation, skewness, kurtosis, bandpower 0.01-0.1 Hz, bandpower 0.1-0.5 Hz.
+4. Windows: 40 s (200 frames at 0.2 s per frame) with an 8-s stride (40 frames); a recording of N frames yields `floor((N - 200) / 40) + 1` windows, each inheriting the reference label of its recording.
+5. Node features per ROI and window: mean, standard deviation, skewness, kurtosis, bandpower 0.005-0.05 Hz, bandpower 0.05-0.25 Hz.
 6. Adjacency: Pearson correlation between the 22 ROI time series of the window (absolute value is taken by the Python loader).
 
 ROI order is fixed by `aergt_default_roi_labels.m` and must not be changed without retraining.
