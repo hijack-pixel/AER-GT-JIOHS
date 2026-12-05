@@ -1,10 +1,8 @@
-# Training, Released-Model Inference, and Analyses
+# Training, inference, and analysis
 
-Every command is run from the repository root after `conda activate aergt` (or the pip installation). The quantitative results require the private dataset; the synthetic demo verifies the code path only.
-
-The Fig. 3 configuration and the archived full-model checkpoints have different
-residual paths. Use the released-model configuration to evaluate the archived
-architecture, and identify the configuration used when reporting new runs.
+Run these commands from the repository root after installing the dependencies.
+The analyses use the study dataset. The demo uses synthetic graphs for a
+software check.
 
 ## 1. Preprocess the raw recordings
 
@@ -19,7 +17,7 @@ data/private/control_pharmacological/
 ## 2. Evaluate the bundled paper-trained artifacts (no retraining)
 
 Use NumPy 2, scikit-learn 1.6.1, and joblib 1.4 or newer to load the bundled
-scalers. The inference config uses the archived input-to-residual projection.
+scalers. These checkpoints use a separate residual projection of `X`.
 
 ```bash
 python scripts/run_inference.py --config configs/paper_trained_inference.yaml
@@ -28,18 +26,17 @@ python scripts/run_control_inference.py --config configs/paper_trained_inference
 
 ## 3. Train and evaluate the full model
 
-This configuration uses the residual path from the initial node embedding (`H0`)
-shown in Fig. 3. For the previously released checkpoints, use the inference
-configuration above, which restores their separate input projection.
+This configuration uses the residual from the initial embedding (`H0`) shown
+in Fig. 3.
 
 ```bash
 python scripts/train_full_model.py --config configs/full_model.yaml
 python scripts/run_inference.py --config configs/full_model.yaml
 ```
 
-`outputs/full_model/evaluation/fold_metrics.csv` holds the new run's per-animal metrics in the format used for Table 2.
-To train the archived architecture independently, use `configs/released_model.yaml`.
-It writes to `outputs/released_model`.
+Per-animal metrics are saved to `outputs/full_model/evaluation/fold_metrics.csv`.
+To train the architecture used by the bundled checkpoints, use
+`configs/released_model.yaml`. It writes to `outputs/released_model`.
 
 ## 4. Baselines (Table 2)
 
@@ -89,12 +86,11 @@ python scripts/run_interpretability.py --config configs/full_model.yaml
 python scripts/reproduce_fig7.py --run-dir outputs/full_model
 ```
 
-The readout is centered and scaled across ROIs separately within each fold and
-reference state. Figure 7 and the rank comparison read the same fold scores from
-`interpretability_summary.json`. Panels (a) and (b) sort ROIs by their own
-cross-fold means, while panel (c) uses the top readout ROIs.
-`figures/fig7_roi_values.csv` lists the means and SEMs plotted in panels (a) and
-(b). The readout means in panel (a) sum to zero up to rounding.
+Centering and scaling are computed across ROIs within each fold and reference
+state. Figure 7 and the rank comparison both read
+`interpretability_summary.json`. The values plotted in panels (a) and (b) are
+saved in `figures/fig7_roi_values.csv`. The readout means in panel (a) sum to
+zero up to rounding.
 
 ## 10. State-wise characterization (Sec. 2.3, Fig. 4)
 

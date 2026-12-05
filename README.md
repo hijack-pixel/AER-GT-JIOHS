@@ -84,13 +84,10 @@ To evaluate the bundled paper-trained checkpoints and scalers without retraining
 python scripts/run_inference.py --config configs/paper_trained_inference.yaml
 ```
 
-`configs/full_model.yaml` implements the Fig. 3 residual from the initial
-embedding (`H0`). The archived run underlying the reported full-model metrics
-uses a separate learned projection of the input (`X`). Both
-`configs/released_model.yaml` (training) and
-`configs/paper_trained_inference.yaml` (bundled inference) select that archived
-architecture. Keep the configuration consistent when comparing a three-state
-run and its time negative control.
+`configs/full_model.yaml` uses the residual from the initial embedding (`H0`)
+shown in Fig. 3. The bundled checkpoints use a separate projection of `X`.
+Train that architecture with `configs/released_model.yaml` or evaluate the
+bundled weights with `configs/paper_trained_inference.yaml`.
 
 ## Data availability
 

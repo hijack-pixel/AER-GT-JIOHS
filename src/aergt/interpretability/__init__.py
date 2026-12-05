@@ -1,6 +1,6 @@
 """Model-based interpretability analyses (Sec. 2.8 / Fig. 7).
 
-This package implements, exactly as described in the manuscript:
+The analysis uses the held-out fold from each cross-validation split:
 
 1. **Readout weights** - node-wise AER readout weights are extracted from
    held-out windows, averaged over recovery-labelled windows within each
