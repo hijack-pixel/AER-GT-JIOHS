@@ -18,7 +18,7 @@ def load_standardizer(path: str | Path):
     except Exception as exc:
         raise RuntimeError(
             f"Failed to load scaler artifact: {path}. "
-            "Use the repository environment with joblib>=1.4 and scikit-learn>=1.3, "
-            "or regenerate scalers by rerunning training with the current environment."
+            "For the bundled scalers use NumPy 2, scikit-learn 1.6.1, and joblib>=1.4. "
+            "For other scalers use the environment in which they were fitted."
         ) from exc
 

@@ -53,7 +53,9 @@ or with pip after installing a CUDA-enabled PyTorch build where needed:
 pip install -r requirements.txt
 ```
 
-The bundled scaler files were written with NumPy 2; use the versions in the dependency files to load them. Server notes are in `docs/CUDA_SERVER_SETUP.md`.
+The bundled scaler files were written with NumPy 2 and scikit-learn 1.6.1. Use
+those versions with joblib 1.4 or newer for the bundled checkpoints. Server
+notes are in `docs/CUDA_SERVER_SETUP.md`.
 
 ## Tests and demo
 
@@ -82,9 +84,13 @@ To evaluate the bundled paper-trained checkpoints and scalers without retraining
 python scripts/run_inference.py --config configs/paper_trained_inference.yaml
 ```
 
-New training runs use the Fig. 3 residual from the initial embedding (`H0`). The
-bundled checkpoints use a separate input projection, which the inference config
-enables explicitly. Compare results from the two architectures as separate runs.
+`configs/full_model.yaml` implements the Fig. 3 residual from the initial
+embedding (`H0`). The archived run underlying the reported full-model metrics
+uses a separate learned projection of the input (`X`). Both
+`configs/released_model.yaml` (training) and
+`configs/paper_trained_inference.yaml` (bundled inference) select that archived
+architecture. Keep the configuration consistent when comparing a three-state
+run and its time negative control.
 
 ## Data availability
 

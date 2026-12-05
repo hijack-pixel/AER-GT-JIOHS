@@ -21,9 +21,11 @@ from aergt.training.runner import _model_kwargs, train_from_config
 
 def test_residual_modes_use_the_declared_projection() -> None:
     current_config = load_config(ROOT / "configs" / "full_model.yaml")
+    release_training_config = load_config(ROOT / "configs" / "released_model.yaml")
     release_config = load_config(ROOT / "configs" / "paper_trained_inference.yaml")
     assert not _model_kwargs(current_config)["residual_from_input"]
     assert _model_kwargs(release_config)["residual_from_input"]
+    assert _model_kwargs(release_training_config) == _model_kwargs(release_config)
 
     x = torch.randn(2, 4, 6)
     adjacency = torch.eye(4).repeat(2, 1, 1)

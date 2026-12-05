@@ -278,6 +278,8 @@ def main() -> None:
     assignment.to_csv(out_root / "recording_assignment.csv", index=False)
 
     derived = copy.deepcopy(cfg)
+    # Pseudo-class inference uses this run's binary checkpoints and scalers.
+    derived.pop("artifacts", None)
     derived["project"]["output_dir"] = out_root.relative_to(ROOT).as_posix()
     derived["data"]["labeled_dir"] = pseudo_dir.relative_to(ROOT).as_posix()
     derived["model"]["num_classes"] = 2

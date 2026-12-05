@@ -1,10 +1,7 @@
-base_config: full_model.yaml
+base_config: released_model.yaml
 
 project:
   output_dir: outputs/paper_trained_inference
-
-model:
-  residual_from_input: true
 
 artifacts:
   artifact_dir: model_artifacts/paper_trained

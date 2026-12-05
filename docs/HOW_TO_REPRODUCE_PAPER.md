@@ -1,6 +1,10 @@
-# Full Paper Reproduction
+# Training, Released-Model Inference, and Analyses
 
 Every command is run from the repository root after `conda activate aergt` (or the pip installation). The quantitative results require the private dataset; the synthetic demo verifies the code path only.
+
+The Fig. 3 configuration and the archived full-model checkpoints have different
+residual paths. Use the released-model configuration to evaluate the archived
+architecture, and identify the configuration used when reporting new runs.
 
 ## 1. Preprocess the raw recordings
 
@@ -13,6 +17,9 @@ data/private/control_pharmacological/
 ```
 
 ## 2. Evaluate the bundled paper-trained artifacts (no retraining)
+
+Use NumPy 2, scikit-learn 1.6.1, and joblib 1.4 or newer to load the bundled
+scalers. The inference config uses the archived input-to-residual projection.
 
 ```bash
 python scripts/run_inference.py --config configs/paper_trained_inference.yaml
@@ -31,6 +38,8 @@ python scripts/run_inference.py --config configs/full_model.yaml
 ```
 
 `outputs/full_model/evaluation/fold_metrics.csv` holds the new run's per-animal metrics in the format used for Table 2.
+To train the archived architecture independently, use `configs/released_model.yaml`.
+It writes to `outputs/released_model`.
 
 ## 4. Baselines (Table 2)
 
@@ -84,6 +93,7 @@ The readout is centered and scaled across ROIs separately within each fold and
 reference state. Figure 7 and the rank comparison use the same fold scores
 without an additional shift or rescaling. Panels (a) and (b) sort ROIs by their
 own cross-fold means, while panel (c) uses the top readout ROIs.
+The across-fold readout means therefore average to zero across all ROIs.
 
 ## 10. State-wise characterization (Sec. 2.3, Fig. 4)
 
@@ -107,6 +117,12 @@ python scripts/supplementary_analyses/time_negative_control_figures.py --config 
 For the NB variant, the held-out batch is excluded from pretraining, feature
 scaling, and fine-tuning. `train_manifest.json` records the subjects used at each
 stage. Recompute NB summaries from runs using this split.
+
+For the baseline-window control, use the same architecture and optimization
+configuration as the three-state comparator. For a comparison with the bundled
+checkpoints, pass `configs/paper_trained_inference.yaml` to both commands. The
+decoder trains its own two-class models, and the figure command reads the
+three-state evaluation from the selected run.
 
 ## 12. Supplementary analyses
 

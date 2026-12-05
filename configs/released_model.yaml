@@ -1,0 +1,7 @@
+base_config: full_model.yaml
+
+project:
+  output_dir: outputs/released_model
+
+model:
+  residual_from_input: true
