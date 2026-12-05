@@ -24,6 +24,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from aergt.interpretability.readout import recovery_readout_folds  # noqa: E402
+
 STATE_NAMES = ["Baseline", "Seizure", "Recovery"]
 STATE_COLORS = {"Baseline": "#548235", "Seizure": "#C00000", "Recovery": "#E6A817"}
 STATE_FILLS = {"Baseline": "#dcebd2", "Seizure": "#f6d6d6", "Recovery": "#f9ecc8"}
@@ -297,10 +299,7 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
     result = json.loads(summary_path.read_text(encoding="utf-8"))
     per_fold = result["per_fold"]
 
-    readout_folds = np.asarray([fold for fold in per_fold["readout_by_state"]["recovery"] if fold is not None], dtype=float)
-    masking_folds = np.asarray(per_fold["mask_recovery_f1_drop_pp"], dtype=float)
-    if not np.allclose(readout_folds.mean(axis=1), 0.0, atol=1e-6):
-        raise ValueError("Recovery readout must be centered across ROIs within each fold. Regenerate the analysis.")
+    readout_folds, masking_folds = recovery_readout_folds(result)
     readout = readout_folds.mean(axis=0)
     readout_order = np.argsort(-readout, kind="stable")
     n_rois = readout.size
@@ -343,7 +342,7 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
     lollipop(ax_a, x, readout_folds[:, readout_order], limit, ring=x[:len(top)])
     ax_a.set_yticks(x, names[readout_order], fontsize=7)
     ax_a.set_ylim(n_rois - 0.5, -0.5)
-    ax_a.set_xlabel("Recovery-class readout weight (fold-normalized)")
+    ax_a.set_xlabel("Normalized recovery-class ROI readout contribution")
     ax_a.set_title(f"(a) Recovery-class ROI readout contribution (blue rings: Top-{top_k})", fontsize=9.5)
 
     # (b) masking sensitivity, independently ranked by its cross-fold mean
@@ -413,6 +412,16 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
     fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax_d, fraction=0.05, pad=0.02, label="Interaction contrast")
 
     fig.tight_layout()
+    readout_mean, readout_sem = mean_sem(readout_folds)
+    mask_mean, mask_sem = mean_sem(masking_folds)
+    pd.DataFrame({
+        "roi_index": np.arange(n_rois),
+        "roi_label": names,
+        "readout_mean": readout_mean,
+        "readout_sem": readout_sem,
+        "masking_drop_pp_mean": mask_mean,
+        "masking_drop_pp_sem": mask_sem,
+    }).to_csv(out_dir / "fig7_roi_values.csv", index=False)
     return _save(fig, out_dir, "roi_attention_summary")
 
 

@@ -20,8 +20,8 @@ Usage:
         --config configs/full_model.yaml
 
 Input (written by ``scripts/run_interpretability.py``):
-    outputs/<run>/interpretability/readout_weights_by_fold.csv
-    outputs/<run>/interpretability/mask_recovery_f1_drop_by_fold.csv
+    outputs/<run>/interpretability/interpretability_summary.json
+    Older runs may supply readout_weights_by_fold.csv and mask_recovery_f1_drop_by_fold.csv.
 
 Output:
     outputs/supplementary_analyses/readout_masking/
@@ -32,6 +32,8 @@ Output:
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 
 import matplotlib
 
@@ -42,6 +44,7 @@ import pandas as pd  # noqa: E402
 from scipy import stats  # noqa: E402
 
 from _common import ROOT, evaluation_dir, load_run_config  # noqa: E402
+from aergt.interpretability.readout import recovery_readout_folds, validate_centered_readout  # noqa: E402
 
 
 def permutation_test(x: np.ndarray, y: np.ndarray, *, permutations: int, rng: np.random.Generator) -> dict[str, float]:
@@ -80,18 +83,13 @@ def fold_stability(values: np.ndarray, *, permutations: int, rng: np.random.Gene
     return {"mean_pairwise_rho": observed, "p_one_sided_greater": float(np.mean(null >= observed))}
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", default="configs/full_model.yaml")
-    parser.add_argument("--permutations", type=int, default=10000)
-    parser.add_argument("--stability-permutations", type=int, default=2000)
-    parser.add_argument("--top-k", type=int, default=8)
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out", default="outputs/supplementary_analyses/readout_masking")
-    args = parser.parse_args()
+def load_roi_scores(interp: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Load ROI indices and aligned scores as ROIs by folds."""
+    summary = interp / "interpretability_summary.json"
+    if summary.is_file():
+        readout, masking = recovery_readout_folds(json.loads(summary.read_text(encoding="utf-8")))
+        return np.arange(readout.shape[1]), readout.T, masking.T
 
-    run_dir = evaluation_dir(load_run_config(args.config)).parent
-    interp = run_dir / "interpretability"
     readout_csv, mask_csv = interp / "readout_weights_by_fold.csv", interp / "mask_recovery_f1_drop_by_fold.csv"
     for path in (readout_csv, mask_csv):
         if not path.exists():
@@ -109,10 +107,23 @@ def main() -> None:
     roi = readout_wide.index.to_numpy()
     readout = readout_wide[readout_cols].to_numpy(dtype=float)          # ROIs x folds
     masking = mask_wide[fold_cols].to_numpy(dtype=float)                # ROIs x folds
-    if not np.allclose(readout.mean(axis=0), 0.0, atol=1e-6):
-        raise SystemExit("Recovery readout must be centered across ROIs within each fold. Regenerate the analysis.")
+    validate_centered_readout(readout.T)
     valid = ~np.isnan(readout).any(axis=1) & ~np.isnan(masking).any(axis=1)
-    readout, masking, roi = readout[valid], masking[valid], roi[valid]
+    return roi[valid], readout[valid], masking[valid]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", default="configs/full_model.yaml")
+    parser.add_argument("--permutations", type=int, default=10000)
+    parser.add_argument("--stability-permutations", type=int, default=2000)
+    parser.add_argument("--top-k", type=int, default=8)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--out", default="outputs/supplementary_analyses/readout_masking")
+    args = parser.parse_args()
+
+    run_dir = evaluation_dir(load_run_config(args.config)).parent
+    roi, readout, masking = load_roi_scores(run_dir / "interpretability")
 
     readout_mean, masking_mean = readout.mean(axis=1), masking.mean(axis=1)
     order = np.argsort(-readout_mean, kind="stable")                    # ROIs by readout weight
@@ -134,7 +145,7 @@ def main() -> None:
     table.to_csv(out / "roi_ranking_table.csv", index=False)
 
     lines = [
-        f"Readout ranking vs masking-drop ranking ({len(roi)} ROIs, {len(fold_cols)} folds)",
+        f"Readout ranking vs masking-drop ranking ({len(roi)} ROIs, {readout.shape[1]} folds)",
         f"  Spearman rho = {overall['rho']:.3f}   permutation p, one-sided (greater) = {overall['p_one_sided_greater']:.4f}"
         f"   two-sided = {overall['p_two_sided']:.4f}   ({args.permutations} permutations)",
         f"Top-{args.top_k} ROIs of the readout ranking:",
@@ -152,7 +163,7 @@ def main() -> None:
     for index in np.union1d(top, np.argsort(-masking_mean)[:args.top_k]):
         ax.annotate(str(roi[index]), (readout_mean[index], masking_mean[index]), fontsize=8,
                     xytext=(4, 3), textcoords="offset points")
-    ax.set_xlabel("Recovery-class readout weight")
+    ax.set_xlabel("Normalized recovery-class ROI readout contribution")
     ax.set_ylabel("Recovery-F1 drop when masked (pp)")
     ax.grid(alpha=0.25)
     ax.legend(fontsize=9, frameon=False, loc="upper left")

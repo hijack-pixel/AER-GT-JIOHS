@@ -90,10 +90,11 @@ python scripts/reproduce_fig7.py --run-dir outputs/full_model
 ```
 
 The readout is centered and scaled across ROIs separately within each fold and
-reference state. Figure 7 and the rank comparison use the same fold scores
-without an additional shift or rescaling. Panels (a) and (b) sort ROIs by their
-own cross-fold means, while panel (c) uses the top readout ROIs.
-The across-fold readout means therefore average to zero across all ROIs.
+reference state. Figure 7 and the rank comparison read the same fold scores from
+`interpretability_summary.json`. Panels (a) and (b) sort ROIs by their own
+cross-fold means, while panel (c) uses the top readout ROIs.
+`figures/fig7_roi_values.csv` lists the means and SEMs plotted in panels (a) and
+(b). The readout means in panel (a) sum to zero up to rounding.
 
 ## 10. State-wise characterization (Sec. 2.3, Fig. 4)
 

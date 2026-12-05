@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
+import pytest
 import scipy.io
 import torch
 
@@ -14,6 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from aergt.config import load_config
 from aergt.data.scalers import load_standardizer
 from aergt.figures import simple_plots
+from aergt.interpretability.readout import recovery_readout_folds
 from aergt.interpretability.roi_analysis import fold_normalize
 from aergt.models import AERGT
 from aergt.training.runner import _model_kwargs, train_from_config
@@ -67,6 +70,21 @@ def test_fig7_ranks_each_panel_from_centered_fold_values(tmp_path, monkeypatch) 
 
     monkeypatch.setattr(simple_plots, "_save", inspect_figure)
     simple_plots.plot_roi_attention_summary(tmp_path, top_k=2)
+    plotted = pd.read_csv(tmp_path / "figures" / "fig7_roi_values.csv")
+    np.testing.assert_allclose(plotted["readout_mean"], readout.mean(axis=0))
+    np.testing.assert_allclose(plotted["masking_drop_pp_mean"], drops.mean(axis=0))
+    assert plotted["readout_mean"].sum() == pytest.approx(0.0)
+
+
+def test_fig7_rejects_shifted_readout_values() -> None:
+    summary = {
+        "per_fold": {
+            "readout_by_state": {"recovery": [[-0.74, 1.26], [-0.74, 1.26]]},
+            "mask_recovery_f1_drop_pp": [[1.0, 2.0], [3.0, 4.0]],
+        }
+    }
+    with pytest.raises(ValueError, match="centered across ROIs"):
+        recovery_readout_folds(summary)
 
 
 def test_nb_standardization_and_pretraining_exclude_held_out_batch(tmp_path) -> None:
