@@ -13,8 +13,10 @@ def safe_macro_auc(labels: np.ndarray, probs: np.ndarray, num_classes: int) -> f
     present = sorted(set(labels.tolist()))
     if len(present) < 2:
         return float("nan")
-    y_bin = label_binarize(labels, classes=list(range(num_classes)))
     try:
+        if num_classes == 2:
+            return float(roc_auc_score(labels, probs[:, 1]))
+        y_bin = label_binarize(labels, classes=list(range(num_classes)))
         return float(roc_auc_score(y_bin, probs, average="macro"))
     except ValueError:
         return float("nan")

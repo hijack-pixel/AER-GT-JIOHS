@@ -4,10 +4,8 @@ In the three-state task, baseline windows come from the early post-injection
 period and recovery windows from the post-seizure period, so the state labels
 are collinear with elapsed time. This control asks whether the pipeline can
 decode elapsed time itself. Windows are split by time into two pseudo-classes
-and decoded with the identical two-stage pipeline, hyperparameters, and
-subject-level protocol as the three-state task (``train_from_config`` with the
-run configuration; only the pseudo-labels, the class names, the number of
-classes, the number of folds, and the output location differ).
+and decoded with the same two-stage architecture and hyperparameters as the
+three-state task. The split is by animal or NB batch, as described below.
 
 Two cohorts can be analysed (``--cohort``):
 
@@ -24,7 +22,8 @@ Two cohorts can be analysed (``--cohort``):
   early pseudo-class and the remaining windows the late pseudo-class. The
   folds follow ``--fold-assignment`` (CSV with mouse_id and fold): the fold
   label of an animal becomes the identifier of its pseudo-samples, so that the
-  subject-level protocol holds out one fold (batch) at a time.
+  protocol holds out one batch at a time. The held-out batch is excluded from
+  pretraining, fitting the feature scaler, and fine-tuning.
 
 The fold-level AUCs are tested against chance (0.5) with an exact sign-flip
 test over the fold-level deviations.
@@ -52,10 +51,10 @@ Inputs:
 
 Output:
     outputs/time_negative_control[_nb]/
-        pseudo_dataset/            pseudo-labeled window samples (no raw data)
+        pseudo_dataset_*/          pseudo-labeled window samples (no raw data)
         checkpoints/, scalers/, evaluation/    training and evaluation outputs
         recording_assignment.csv   pseudo-class of every recording
-        per_fold.csv               per fold: class counts, AUC, Macro-F1, accuracy
+        per_fold.csv               per fold: class and correct counts, AUC, Macro-F1, accuracy
         summary.json               mean +/- SD over the folds with both classes, exact test
 """
 from __future__ import annotations
@@ -65,6 +64,7 @@ import copy
 import json
 from collections import defaultdict
 from pathlib import Path
+from tempfile import mkdtemp
 
 import numpy as np
 import pandas as pd
@@ -146,7 +146,22 @@ def build_baseline_pseudo_dataset(cfg: dict, times: pd.DataFrame, early_max_min:
     return frame
 
 
-def build_nb_pseudo_dataset(cfg: dict, assignment: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
+def read_nb_batch_assignment(path: Path) -> dict[str, str]:
+    from aergt.data.samples import normalize_mouse_id
+
+    assignment = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if not {"mouse_id", "fold"}.issubset(assignment.columns):
+        raise ValueError("the fold-assignment CSV needs the columns mouse_id and fold")
+    assignment["mouse_id"] = assignment["mouse_id"].map(normalize_mouse_id)
+    assignment["fold"] = assignment["fold"].map(normalize_mouse_id)
+    if (assignment[["mouse_id", "fold"]] == "").any().any():
+        raise ValueError("mouse_id and fold must be nonempty")
+    if assignment["mouse_id"].duplicated().any():
+        raise ValueError("each mouse_id must have exactly one NB batch assignment")
+    return dict(zip(assignment["mouse_id"], assignment["fold"]))
+
+
+def build_nb_pseudo_dataset(cfg: dict, fold_of: dict[str, str], out_dir: Path) -> pd.DataFrame:
     """Windows of the normative-baseline recordings.
 
     Within each recording the first half of the windows (in time) form the early
@@ -154,7 +169,6 @@ def build_nb_pseudo_dataset(cfg: dict, assignment: pd.DataFrame, out_dir: Path) 
     animal becomes the identifier of its samples.
     """
     samples = load(cfg, resolve_path(cfg["data"]["pretrain_dir"]), labeled=False)
-    fold_of = {str(row.mouse_id).strip(): str(row.fold).strip() for row in assignment.itertuples(index=False)}
     groups = defaultdict(list)
     for sample in samples:
         if sample.mouse_id not in fold_of:
@@ -170,6 +184,17 @@ def build_nb_pseudo_dataset(cfg: dict, assignment: pd.DataFrame, out_dir: Path) 
 
 
 def summarize(out_root: Path, cohort: str) -> None:
+    if cohort == "nb":
+        manifest = json.loads((out_root / "train_manifest.json").read_text(encoding="utf-8"))
+        batch_of = manifest.get("pretraining_group_by_subject")
+        if not batch_of:
+            raise ValueError("NB results require batch-isolated pretraining and scaling. Rerun this NB analysis.")
+        for fold in manifest["folds"]:
+            held_out = set(fold["test_subjects"])
+            used = set(fold["pretrain_subjects"]) | set(fold["scaler_subjects"])
+            if held_out.intersection(batch_of[mouse] for mouse in used):
+                raise ValueError(f"NB fold {fold['fold']} includes held-out animals in pretraining or scaling")
+
     oof = pd.read_csv(out_root / "evaluation" / "oof_predictions.csv")
     oof["mouse_id"] = oof["mouse_id"].astype(str).str.strip()
     names = display_map(oof["mouse_id"]) if cohort == "baseline" else {value: value for value in oof["mouse_id"].unique()}
@@ -181,6 +206,7 @@ def summarize(out_root: Path, cohort: str) -> None:
         rows.append({
             "held_out": names[str(animal_id)],
             "n_early": n_early, "n_late": n_late,
+            "n_correct": int(np.count_nonzero(y == group["pred"].to_numpy())),
             "auc": float(roc_auc_score(y, group["prob_late"])) if both else float("nan"),
             "macro_f1": float(f1_score(y, group["pred"], average="macro", zero_division=0)),
             "accuracy": float(accuracy_score(y, group["pred"])),
@@ -208,6 +234,8 @@ def summarize(out_root: Path, cohort: str) -> None:
         "exact_sign_flip_test_two_sided": {"exceedances": exceed, "assignments": assignments,
                                            "p": round(exceed / assignments, 4)},
     }
+    if cohort == "nb":
+        summary["pretraining_scope"] = "training_batches_only"
     (out_root / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(per_fold.to_string(index=False))
     print(json.dumps(summary, indent=2))
@@ -237,17 +265,16 @@ def main() -> None:
         parser.error("--fold-assignment is required for the nb cohort")
 
     cfg = load_run_config(args.config)
-    pseudo_dir = out_root / "pseudo_dataset"
+    out_root.mkdir(parents=True, exist_ok=True)
+    pseudo_dir = Path(mkdtemp(prefix="pseudo_dataset_", dir=out_root))
+    fold_of = None
     if args.cohort == "baseline":
         assignment = build_baseline_pseudo_dataset(cfg, read_recording_times(args.recording_times), args.early_max_min, pseudo_dir)
         num_folds = int(cfg["training"]["num_folds"])
     else:
-        table = pd.read_csv(resolve_path(args.fold_assignment))
-        if not {"mouse_id", "fold"}.issubset(table.columns):
-            raise SystemExit("the fold-assignment CSV needs the columns mouse_id and fold")
-        assignment = build_nb_pseudo_dataset(cfg, table, pseudo_dir)
+        fold_of = read_nb_batch_assignment(resolve_path(args.fold_assignment))
+        assignment = build_nb_pseudo_dataset(cfg, fold_of, pseudo_dir)
         num_folds = int(assignment["fold"].nunique())
-    out_root.mkdir(parents=True, exist_ok=True)
     assignment.to_csv(out_root / "recording_assignment.csv", index=False)
 
     derived = copy.deepcopy(cfg)
@@ -260,7 +287,7 @@ def main() -> None:
     from aergt.evaluation.inference import evaluate_from_config
     from aergt.training.runner import train_from_config
 
-    train_from_config(derived, repo_root=ROOT)
+    train_from_config(derived, repo_root=ROOT, pretraining_group_by_subject=fold_of)
     evaluate_from_config(derived, repo_root=ROOT)
     summarize(out_root, args.cohort)
     print(f"\nsaved -> {out_root.relative_to(ROOT)}")

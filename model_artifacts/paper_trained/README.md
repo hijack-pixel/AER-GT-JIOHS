@@ -2,6 +2,11 @@
 
 This directory contains the trained fold-wise artifacts of the AER-GT full model reported in the manuscript. For each of the five subject-level folds it holds the pretrained checkpoint (after self-supervised pretraining on the normative-baseline cohort), the final checkpoint (after supervised fine-tuning), and the feature scaler fitted on the pretraining cohort.
 
+These checkpoints include a separate input-to-residual projection. The dedicated
+inference configuration enables it to preserve their forward pass. A new run
+with `configs/full_model.yaml` instead uses the initial node embedding as its
+residual, as shown in Fig. 3.
+
 Contents:
 
 - `checkpoints/fold_<k>_pretrained.pth`: model parameters after pretraining.

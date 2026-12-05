@@ -69,7 +69,7 @@ def main() -> None:
                            in_channels=int(cfg["model"]["in_channels"]), use_abs_adj=bool(cfg["data"]["use_abs_adjacency"]))
     device = resolve_device(str(cfg["hardware"]["device"]))
     result = run_all(samples, args.artifacts or artifact_dir_of(cfg, ROOT), _model_kwargs(cfg),
-                     device=device, top_k=args.top_k)
+                     device=device, top_k=args.top_k, num_folds=int(cfg["training"]["num_folds"]))
 
     out_dir = Path(args.out_dir) if args.out_dir else ROOT / cfg["project"]["output_dir"] / "interpretability"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -83,12 +83,12 @@ def main() -> None:
         row = [roi]
         for state in states:
             row += ["" if per_fold["readout_by_state"][state][fold] is None
-                    else round(per_fold["readout_by_state"][state][fold][roi], 6) for fold in range(n_folds)]
+                    else per_fold["readout_by_state"][state][fold][roi] for fold in range(n_folds)]
         rows.append(row)
     write_csv(out_dir / "readout_weights_by_fold.csv",
               ["roi_index", *[f"{state}_fold{fold + 1}" for state in states for fold in range(n_folds)]], rows)
-    rows = [[roi, *[round(per_fold["mask_recovery_f1_drop_pp"][fold][roi], 4) for fold in range(n_folds)],
-             round(result["mask_recovery_f1_drop_pp_mean"][roi], 4)]
+    rows = [[roi, *[per_fold["mask_recovery_f1_drop_pp"][fold][roi] for fold in range(n_folds)],
+             result["mask_recovery_f1_drop_pp_mean"][roi]]
             for roi in range(len(result["mask_recovery_f1_drop_pp_mean"]))]
     write_csv(out_dir / "mask_recovery_f1_drop_by_fold.csv",
               ["roi_index", *[f"fold{fold + 1}" for fold in range(n_folds)], "mean"], rows)

@@ -17,6 +17,7 @@
     "attention_temperature": 1.5,
     "attention_dropout": 0.1,
     "add_self_loop_in_norm": true,
+    "residual_from_input": true,
     "use_topology_guided_aggregation": true
   },
   "training": {

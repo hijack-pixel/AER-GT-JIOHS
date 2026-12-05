@@ -51,6 +51,8 @@ def permutation_test(x: np.ndarray, y: np.ndarray, *, permutations: int, rng: np
     correlations at least as large as the observed one, ``p_two_sided`` counts
     null correlations at least as large in absolute value.
     """
+    if x.size < 2 or np.ptp(x) == 0 or np.ptp(y) == 0:
+        return dict.fromkeys(("rho", "p_one_sided_greater", "p_two_sided"), float("nan"))
     rho = float(stats.spearmanr(x, y)[0])
     null = np.array([float(stats.spearmanr(x, rng.permutation(y))[0]) for _ in range(permutations)])
     return {"rho": rho,
@@ -66,6 +68,8 @@ def fold_stability(values: np.ndarray, *, permutations: int, rng: np.random.Gene
     re-pairs the ROI labels within every fold (rows permuted independently).
     """
     n_folds = values.shape[1]
+    if n_folds < 2 or values.shape[0] < 2 or np.any(np.ptp(values, axis=0) == 0):
+        return dict.fromkeys(("mean_pairwise_rho", "p_one_sided_greater"), float("nan"))
 
     def mean_pairwise(matrix: np.ndarray) -> float:
         return float(np.mean([stats.spearmanr(matrix[:, a], matrix[:, b])[0]
@@ -92,21 +96,26 @@ def main() -> None:
     for path in (readout_csv, mask_csv):
         if not path.exists():
             raise SystemExit(f"Missing input file: {path}\nRun scripts/run_interpretability.py first.")
-    readout_wide = pd.read_csv(readout_csv)
-    mask_wide = pd.read_csv(mask_csv)
+    readout_wide = pd.read_csv(readout_csv).set_index("roi_index", verify_integrity=True)
+    mask_wide = pd.read_csv(mask_csv).set_index("roi_index", verify_integrity=True)
+    if set(readout_wide.index) != set(mask_wide.index):
+        raise SystemExit("readout and masking tables cover different ROIs")
+    mask_wide = mask_wide.reindex(readout_wide.index)
     readout_cols = [column for column in readout_wide.columns if column.startswith("recovery_fold")]
-    fold_cols = [column for column in mask_wide.columns if column.startswith("fold")]
-    if len(readout_cols) != len(fold_cols):
-        raise SystemExit("readout and masking tables cover different numbers of folds")
+    fold_cols = [column.removeprefix("recovery_") for column in readout_cols]
+    if set(fold_cols) != {column for column in mask_wide.columns if column.startswith("fold")}:
+        raise SystemExit("readout and masking tables cover different folds")
 
-    roi = readout_wide["roi_index"].to_numpy()
+    roi = readout_wide.index.to_numpy()
     readout = readout_wide[readout_cols].to_numpy(dtype=float)          # ROIs x folds
     masking = mask_wide[fold_cols].to_numpy(dtype=float)                # ROIs x folds
+    if not np.allclose(readout.mean(axis=0), 0.0, atol=1e-6):
+        raise SystemExit("Recovery readout must be centered across ROIs within each fold. Regenerate the analysis.")
     valid = ~np.isnan(readout).any(axis=1) & ~np.isnan(masking).any(axis=1)
     readout, masking, roi = readout[valid], masking[valid], roi[valid]
 
     readout_mean, masking_mean = readout.mean(axis=1), masking.mean(axis=1)
-    order = np.argsort(-readout_mean)                                   # ROIs by readout weight
+    order = np.argsort(-readout_mean, kind="stable")                    # ROIs by readout weight
     rng = np.random.default_rng(args.seed)
     overall = permutation_test(readout_mean[order], masking_mean[order], permutations=args.permutations, rng=rng)
     top = order[:args.top_k]
@@ -119,8 +128,8 @@ def main() -> None:
     table = pd.DataFrame({
         "roi_index": roi,
         "readout_weight": readout_mean, "mask_recovery_f1_drop_pp": masking_mean,
-        "readout_rank": stats.rankdata(-readout_mean).astype(int),
-        "masking_rank": stats.rankdata(-masking_mean).astype(int),
+        "readout_rank": stats.rankdata(-readout_mean),
+        "masking_rank": stats.rankdata(-masking_mean),
     }).sort_values("readout_rank").reset_index(drop=True)
     table.to_csv(out / "roi_ranking_table.csv", index=False)
 

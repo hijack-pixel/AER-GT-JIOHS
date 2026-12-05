@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +51,7 @@ def _model_kwargs(cfg: dict[str, Any]) -> dict[str, Any]:
         "attention_temperature": model_cfg["attention_temperature"],
         "attention_dropout": model_cfg["attention_dropout"],
         "add_self_loop_in_norm": model_cfg["add_self_loop_in_norm"],
+        "residual_from_input": model_cfg.get("residual_from_input", False),
         "use_topology_guided_aggregation": ablation_cfg.get("use_topology_guided_aggregation", True),
     }
 
@@ -168,7 +170,13 @@ def _save_checkpoint(path: Path, model: nn.Module, cfg: dict[str, Any], fold: in
     )
 
 
-def train_from_config(cfg: dict[str, Any], *, repo_root: str | Path) -> dict[str, Any]:
+def train_from_config(
+    cfg: dict[str, Any],
+    *,
+    repo_root: str | Path,
+    pretraining_group_by_subject: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Train across held-out groups; optionally restrict pretraining to the same training groups."""
     repo_root = Path(repo_root).resolve()
     output_dir = (repo_root / cfg["project"]["output_dir"]).resolve()
     checkpoint_dir = output_dir / "checkpoints"
@@ -215,6 +223,17 @@ def train_from_config(cfg: dict[str, Any], *, repo_root: str | Path) -> dict[str
         use_pretraining = False
 
     folds = subject_level_folds(labeled_samples, int(train_cfg["num_folds"]))
+    if pretraining_group_by_subject is not None:
+        pretrain_subjects = set(subjects(pretrain_samples))
+        missing = pretrain_subjects.difference(pretraining_group_by_subject)
+        if missing:
+            raise ValueError(f"Missing pretraining groups for subjects: {sorted(missing)}")
+        labeled_groups = set(subjects(labeled_samples))
+        pretrain_groups = {pretraining_group_by_subject[subject] for subject in pretrain_subjects}
+        if pretrain_groups != labeled_groups:
+            raise ValueError(
+                f"Pretraining groups {sorted(pretrain_groups)} must match labeled groups {sorted(labeled_groups)}"
+            )
     history_rows: list[dict[str, object]] = []
     manifest: dict[str, Any] = {
         "mode": "train",
@@ -223,6 +242,8 @@ def train_from_config(cfg: dict[str, Any], *, repo_root: str | Path) -> dict[str
         "subjects": subjects(labeled_samples),
         "folds": [],
     }
+    if pretraining_group_by_subject is not None:
+        manifest["pretraining_group_by_subject"] = dict(pretraining_group_by_subject)
 
     for fold_idx, train_subjects, test_subjects in folds:
         print("=" * 80)
@@ -232,7 +253,14 @@ def train_from_config(cfg: dict[str, Any], *, repo_root: str | Path) -> dict[str
 
         train_raw = subset_by_subjects(labeled_samples, train_subjects)
         test_raw = subset_by_subjects(labeled_samples, test_subjects)
-        scaler_source = pretrain_samples if pretrain_samples else train_raw
+        fold_pretrain = pretrain_samples
+        if pretraining_group_by_subject is not None:
+            train_groups = set(train_subjects)
+            fold_pretrain = [
+                sample for sample in pretrain_samples
+                if pretraining_group_by_subject[sample.mouse_id] in train_groups
+            ]
+        scaler_source = fold_pretrain if fold_pretrain else train_raw
         standardizer = fit_scaler(
             scaler_source,
             max_samples=int(train_cfg["max_samples_for_scaler"]),
@@ -242,7 +270,7 @@ def train_from_config(cfg: dict[str, Any], *, repo_root: str | Path) -> dict[str
         save_standardizer(standardizer, scaler_path)
 
         train_scaled = apply_scaler(train_raw, standardizer)
-        pretrain_scaled = apply_scaler(pretrain_samples, standardizer) if use_pretraining else []
+        pretrain_scaled = apply_scaler(fold_pretrain, standardizer) if use_pretraining else []
 
         model = AERGT(**_model_kwargs(cfg)).to(device)
         amp_scaler = _make_grad_scaler(device, enabled=bool(hardware_cfg["amp"]) and device.type == "cuda")
@@ -290,6 +318,8 @@ def train_from_config(cfg: dict[str, Any], *, repo_root: str | Path) -> dict[str
                 "scaler_path": str(scaler_path.relative_to(output_dir)),
                 "final_model_path": str(final_model_path.relative_to(output_dir)),
                 "pretrain_samples": len(pretrain_scaled),
+                "pretrain_subjects": subjects(pretrain_scaled),
+                "scaler_subjects": subjects(scaler_source),
                 "train_samples": len(train_raw),
                 "test_samples": len(test_raw),
             }

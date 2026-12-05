@@ -109,14 +109,14 @@ def roi_masking_recovery_f1_drop(model, samples, scaler, *, device: torch.device
 
 
 def run_all(oof_samples, artifact_dir: str | Path, model_kwargs: dict[str, Any],
-            *, device: torch.device, top_k: int = 8) -> dict[str, Any]:
-    """Full Sec. 2.8 pipeline over the five held-out folds.
+            *, device: torch.device, top_k: int = 8, num_folds: int = 5) -> dict[str, Any]:
+    """Full Sec. 2.8 pipeline over the configured held-out folds.
 
     ``oof_samples`` are the labelled samples; for each fold only the
     held-out subjects are analysed, with that fold's model and scaler.
     """
     device = torch.device(device) if isinstance(device, str) else device
-    folds = subject_level_folds(oof_samples, 5)
+    folds = subject_level_folds(oof_samples, num_folds)
 
     readout_by_state = []          # per fold: {state: fold-normalized mean alpha}
     interaction_contrast = []      # per fold: recovery-mean minus baseline-mean

@@ -21,12 +21,16 @@ python scripts/run_control_inference.py --config configs/paper_trained_inference
 
 ## 3. Train and evaluate the full model
 
+This configuration uses the residual path from the initial node embedding (`H0`)
+shown in Fig. 3. For the previously released checkpoints, use the inference
+configuration above, which restores their separate input projection.
+
 ```bash
 python scripts/train_full_model.py --config configs/full_model.yaml
 python scripts/run_inference.py --config configs/full_model.yaml
 ```
 
-`outputs/full_model/evaluation/fold_metrics.csv` holds the per-animal metrics behind Table 2 (row "Proposed model").
+`outputs/full_model/evaluation/fold_metrics.csv` holds the new run's per-animal metrics in the format used for Table 2.
 
 ## 4. Baselines (Table 2)
 
@@ -76,6 +80,11 @@ python scripts/run_interpretability.py --config configs/full_model.yaml
 python scripts/reproduce_fig7.py --run-dir outputs/full_model
 ```
 
+The readout is centered and scaled across ROIs separately within each fold and
+reference state. Figure 7 and the rank comparison use the same fold scores
+without an additional shift or rescaling. Panels (a) and (b) sort ROIs by their
+own cross-fold means, while panel (c) uses the top readout ROIs.
+
 ## 10. State-wise characterization (Sec. 2.3, Fig. 4)
 
 ```matlab
@@ -95,6 +104,9 @@ python scripts/supplementary_analyses/time_negative_control_figures.py --config 
 ```
 
 `nb_batches.csv` lists the batch (`NB1` or `NB2`) of every normative-baseline animal (columns `mouse_id`, `fold`).
+For the NB variant, the held-out batch is excluded from pretraining, feature
+scaling, and fine-tuning. `train_manifest.json` records the subjects used at each
+stage. Recompute NB summaries from runs using this split.
 
 ## 12. Supplementary analyses
 

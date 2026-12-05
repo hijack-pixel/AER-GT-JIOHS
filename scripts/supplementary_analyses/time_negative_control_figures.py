@@ -22,6 +22,7 @@ Output (written into ``<run>``):
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import matplotlib
@@ -47,7 +48,11 @@ def main() -> None:
     run = resolve_path(args.run)
     sources = [("Ictal baseline windows", pd.read_csv(run / "per_fold.csv"), ORANGE)]
     if args.nb_run:
-        sources.append(("NB saline windows", pd.read_csv(resolve_path(args.nb_run) / "per_fold.csv"), GREY))
+        nb_run = resolve_path(args.nb_run)
+        summary = json.loads((nb_run / "summary.json").read_text(encoding="utf-8"))
+        if summary.get("pretraining_scope") != "training_batches_only":
+            raise SystemExit("Regenerate the NB summary with batch-isolated pretraining and scaling before plotting it.")
+        sources.append(("NB saline windows", pd.read_csv(nb_run / "per_fold.csv"), GREY))
     valid = [(name, frame.dropna(subset=["auc"]), color) for name, frame, color in sources]
     valid = [(name, frame, color) for name, frame, color in valid if len(frame)]
     if not valid:

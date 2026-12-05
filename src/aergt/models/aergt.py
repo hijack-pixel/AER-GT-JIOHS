@@ -9,7 +9,7 @@ class AERGT(nn.Module):
 
     The encoder couples a topology-guided aggregation branch (one hop over the
     normalized adjacency) with a global self-attention branch (Transformer
-    encoder) and a residual projection of the input features; an attention
+    encoder) with a residual path from the initial node embedding; an attention
     readout with temperature and dropout pools the node representations, and the
     readout distribution is regularized towards high entropy during training.
     """
@@ -28,6 +28,7 @@ class AERGT(nn.Module):
         attention_dropout: float = 0.10,
         add_self_loop_in_norm: bool = True,
         use_topology_guided_aggregation: bool = True,
+        residual_from_input: bool = False,
     ) -> None:
         super().__init__()
         self.num_nodes = int(num_nodes)
@@ -38,8 +39,8 @@ class AERGT(nn.Module):
         self.use_topology_guided_aggregation = bool(use_topology_guided_aggregation)
 
         self.node_embedding = nn.Linear(in_channels, hidden_dim)
-        # Keep these names compatible with the paper-trained state_dict files.
-        self.res_proj = nn.Linear(in_channels, hidden_dim)
+        # Earlier released checkpoints use a separate projection from the input.
+        self.res_proj = nn.Linear(in_channels, hidden_dim) if residual_from_input else None
         self.topo_proj = nn.Linear(hidden_dim, hidden_dim)
 
         encoder_layer = nn.TransformerEncoderLayer(
@@ -83,8 +84,8 @@ class AERGT(nn.Module):
 
     def encode_nodes(self, x: torch.Tensor, adj: torch.Tensor) -> torch.Tensor:
         adj_norm = self.normalize_adjacency(adj)
-        residual = self.res_proj(x)
         h0 = self.node_embedding(x)
+        residual = h0 if self.res_proj is None else self.res_proj(x)
 
         h_topology = self.topo_proj(torch.bmm(adj_norm, h0))
         h_global = self.transformer(h0)

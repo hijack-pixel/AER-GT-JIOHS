@@ -278,8 +278,8 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
 
     (a) recovery-class readout weight of every ROI (fold-normalized): lollipops to the
         cross-fold mean with SEM whiskers, gray dots for the fold-wise values, blue
-        rings for the Top-k ROIs; (b) Recovery-F1 drop when an ROI is masked: bars for
-        the cross-fold mean, SEM error bars, dots for the fold-wise values; (c) readout
+        rings for the Top-k ROIs, ordered by mean readout; (b) Recovery-F1 drop when an ROI
+        is masked: bars ordered by the cross-fold mean, SEM error bars, fold-wise dots; (c) readout
         contrasts of the Top-k ROIs (left recovery minus baseline, right recovery minus
         seizure) in the same lollipop style; (d) recovery-minus-baseline interaction
         contrast with the top-10% readout-weighted edges (edge color: signed contrast,
@@ -297,16 +297,18 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
     result = json.loads(summary_path.read_text(encoding="utf-8"))
     per_fold = result["per_fold"]
 
-    readout = np.asarray(result["mean_recovery_readout"], dtype=float)
     readout_folds = np.asarray([fold for fold in per_fold["readout_by_state"]["recovery"] if fold is not None], dtype=float)
-    masking = np.asarray(result["mask_recovery_f1_drop_pp_mean"], dtype=float)
     masking_folds = np.asarray(per_fold["mask_recovery_f1_drop_pp"], dtype=float)
+    if not np.allclose(readout_folds.mean(axis=1), 0.0, atol=1e-6):
+        raise ValueError("Recovery readout must be centered across ROIs within each fold. Regenerate the analysis.")
+    readout = readout_folds.mean(axis=0)
+    readout_order = np.argsort(-readout, kind="stable")
     n_rois = readout.size
-    top = np.asarray(result["top_roi_indices"], dtype=int)
+    top = readout_order[:top_k]
     contrast_fold = per_fold["readout_contrasts"]
     interaction = np.asarray(result["interaction_contrast"], dtype=float)
     table = _roi_table(roi_labels).iloc[:n_rois].reset_index(drop=True)
-    names = [str(value) for value in table["label"]]
+    names = table["label"].astype(str).to_numpy()
     xy = table[["x", "y"]].to_numpy(dtype=float)
 
     def mean_sem(folds: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -321,39 +323,40 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
         ax_c_all.append(fig.add_subplot(cell, sharey=ax_c_all[0] if ax_c_all else None))
     ax_d = fig.add_subplot(grid[1, 1])
 
-    def lollipop(ax, x, folds, cmap_limit, ring=None):
+    def lollipop(ax, positions, folds, cmap_limit, ring=None):
         """Stems to the cross-fold mean, fold-wise gray dots, SEM whiskers, colored endpoint, black mean marker."""
         mean, sem = mean_sem(folds)
-        ax.axhline(0.0, color="black", lw=0.6)
-        ax.vlines(x, 0.0, mean, color="#9a9a9a", lw=1.0, zorder=1)
-        for position, column in zip(x, folds.T):
-            ax.scatter(np.full(column.size, position), column, s=13, color="#c4c4c4", edgecolor="#8f8f8f", lw=0.3, zorder=2)
-        ax.errorbar(x, mean, yerr=sem, fmt="none", ecolor="black", capsize=2, lw=0.8, zorder=3)
-        ax.scatter(x, mean, s=52, c=mean, cmap="coolwarm", vmin=-cmap_limit, vmax=cmap_limit,
+        ax.axvline(0.0, color="black", lw=0.6)
+        ax.hlines(positions, 0.0, mean, color="#9a9a9a", lw=1.0, zorder=1)
+        for position, column in zip(positions, folds.T):
+            ax.scatter(column, np.full(column.size, position), s=13, color="#c4c4c4", edgecolor="#8f8f8f", lw=0.3, zorder=2)
+        ax.errorbar(mean, positions, xerr=sem, fmt="none", ecolor="black", capsize=2, lw=0.8, zorder=3)
+        ax.scatter(mean, positions, s=52, c=mean, cmap="coolwarm", vmin=-cmap_limit, vmax=cmap_limit,
                    edgecolor="#555555", lw=0.5, zorder=4)
-        ax.scatter(x, mean, s=9, color="black", zorder=5)
+        ax.scatter(mean, positions, s=9, color="black", zorder=5, label="Across-fold mean")
         if ring is not None and len(ring):
-            ax.scatter(x[ring], mean[ring], s=120, facecolors="none", edgecolors="#1f4fd8", lw=1.6, zorder=6)
-        return mean, sem
+            ax.scatter(mean[ring], positions[ring], s=120, facecolors="none", edgecolors="#1f4fd8", lw=1.6, zorder=6)
 
     # (a) readout contribution of every ROI
     x = np.arange(n_rois)
     limit = float(np.abs(readout_folds).max()) or 1.0
-    lollipop(ax_a, x, readout_folds, limit, ring=top)
-    ax_a.set_xticks(x)
-    ax_a.set_xticklabels(names, rotation=90, fontsize=7)
-    ax_a.set_ylabel("Recovery-class readout weight\n(fold-normalized)")
+    lollipop(ax_a, x, readout_folds[:, readout_order], limit, ring=x[:len(top)])
+    ax_a.set_yticks(x, names[readout_order], fontsize=7)
+    ax_a.set_ylim(n_rois - 0.5, -0.5)
+    ax_a.set_xlabel("Recovery-class readout weight (fold-normalized)")
     ax_a.set_title(f"(a) Recovery-class ROI readout contribution (blue rings: Top-{top_k})", fontsize=9.5)
 
-    # (b) masking sensitivity, same ROI order
-    masking_mean, masking_sem = mean_sem(masking_folds)
+    # (b) masking sensitivity, independently ranked by its cross-fold mean
+    masking_order = np.argsort(-masking_folds.mean(axis=0), kind="stable")
+    ranked_masking = masking_folds[:, masking_order]
+    masking_mean, masking_sem = mean_sem(ranked_masking)
     ax_b.bar(x, masking_mean, color="#C00000", alpha=0.75, width=0.7, zorder=2)
     ax_b.errorbar(x, masking_mean, yerr=masking_sem, fmt="none", ecolor="black", capsize=2, lw=0.8, zorder=3)
-    for position, column in zip(x, masking_folds.T):
+    for position, column in zip(x, ranked_masking.T):
         ax_b.scatter(np.full(column.size, position), column, s=13, color="#555555", zorder=4)
     ax_b.axhline(0.0, color="black", lw=0.6)
     ax_b.set_xticks(x)
-    ax_b.set_xticklabels(names, rotation=90, fontsize=7)
+    ax_b.set_xticklabels(names[masking_order], rotation=90, fontsize=7)
     ax_b.set_ylabel("Recovery-F1 drop when masked (pp)")
     ax_b.set_title("(b) ROI masking sensitivity (mean +/- SEM, fold-wise dots)", fontsize=9.5)
 
@@ -361,7 +364,7 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
     contrast_names = list(contrast_fold)
     contrast_folds = {name: np.asarray([fold for fold in contrast_fold[name] if fold is not None], dtype=float)   # folds x ROIs
                       for name in contrast_names}
-    contrast_limit = max([float(np.abs(folds[:, top]).max()) for folds in contrast_folds.values() if folds.size] or [1.0])
+    contrast_limit = max([float(np.abs(folds[:, top]).max()) for folds in contrast_folds.values() if folds.size] or [1.0]) or 1.0
     x_top = np.arange(len(top))
     for offset, (ax_c, name) in enumerate(zip(ax_c_all, contrast_names)):
         folds = contrast_folds[name]
@@ -369,12 +372,13 @@ def plot_roi_attention_summary(run_dir: str | Path, *, top_k: int = 8, roi_label
             ax_c.set_visible(False)
             continue
         lollipop(ax_c, x_top, folds[:, top], contrast_limit)
-        ax_c.set_xticks(x_top)
-        ax_c.set_xticklabels([names[i] for i in top], rotation=60, ha="right", fontsize=7)
-        ax_c.set_ylabel("Readout contrast (fold-normalized)")
+        ax_c.set_yticks(x_top, names[top], fontsize=7)
+        ax_c.set_ylim(len(top) - 0.5, -0.5)
+        ax_c.set_xlabel("Readout contrast (fold-normalized)")
         ax_c.set_title(f"(c {'left' if offset == 0 else 'right'}) {name.replace('_minus_', ' - ').capitalize()}, Top-{top_k} ROIs", fontsize=9.5)
-    for ax in (ax_a, ax_b, *ax_c_all):
-        ax.grid(alpha=0.25, axis="y")
+    for ax in (ax_a, *ax_c_all):
+        ax.grid(alpha=0.25, axis="x")
+    ax_b.grid(alpha=0.25, axis="y")
 
     # (d) interaction contrast map with the top-10% readout-weighted edges
     score = np.zeros_like(interaction)

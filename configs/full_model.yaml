@@ -20,6 +20,7 @@ model:
   attention_temperature: 1.5
   attention_dropout: 0.10
   add_self_loop_in_norm: true
+  residual_from_input: false
 
 training:
   num_folds: 5

@@ -82,6 +82,10 @@ To evaluate the bundled paper-trained checkpoints and scalers without retraining
 python scripts/run_inference.py --config configs/paper_trained_inference.yaml
 ```
 
+New training runs use the Fig. 3 residual from the initial embedding (`H0`). The
+bundled checkpoints use a separate input projection, which the inference config
+enables explicitly. Compare results from the two architectures as separate runs.
+
 ## Data availability
 
 The raw and processed IOS datasets are not included in this repository and are available from the corresponding author on request; see `CODE_AND_DATA_AVAILABILITY.md` and `docs/DATA_FORMAT.md`.
