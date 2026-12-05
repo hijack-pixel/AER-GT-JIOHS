@@ -12,7 +12,7 @@ from aergt.figures.simple_plots import plot_state_probability_trajectories  # no
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Draw Fig. 5 (stage-wise aligned mean probability trajectories of the held-out recordings) "
+        description="Draw Fig. 5 (mean probabilities across normalized within-recording position) "
                     "from the out-of-fold predictions of a run.")
     parser.add_argument("--run-dir", default=str(ROOT / "outputs" / "full_model"))
     parser.add_argument("--points", type=int, default=100, help="positions each recording is interpolated to")

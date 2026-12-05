@@ -1,7 +1,7 @@
 """Figures of the manuscript that are drawn from the outputs of a run.
 
-- Fig. 5: mean predicted-probability trajectories of the held-out recordings
-  after stage-wise alignment.
+- Fig. 5: mean predicted probabilities across normalized position within
+  held-out recordings, grouped by reference state.
 - Fig. 6 (b-d): decoding of the pharmacological-control cohort.
 - Fig. 7: readout ranking, ROI-masking sensitivity, readout contrasts of the
   Top-8 ROIs, and the readout-weighted interaction contrast map.
@@ -55,17 +55,13 @@ def _save(fig, out_dir: Path, stem: str) -> Path:
 # --------------------------------------------------------------------------- #
 
 def plot_state_probability_trajectories(run_dir: str | Path, *, points: int = 100) -> Path:
-    """Fig. 5: stage-wise aligned probability trajectories of the held-out recordings.
+    """Fig. 5: mean class probabilities by normalized position within a recording.
 
-    Stages follow the session-level reference labels, which are defined relative
-    to EEG-confirmed seizure onset and termination (Sec. 2.1): the baseline stage
-    is the set of baseline-labelled recordings, the seizure stage the
-    seizure-labelled recordings, and the recovery stage the recovery-labelled
-    recordings of the held-out animals. The window-level probability trajectory
-    of each recording is interpolated to ``points`` positions across the
-    recording (normalized to stage duration). Lines are the means over the
-    recordings of a stage and bands the standard error of the mean. Panel (a)
-    shows the recovery stage, panel (b) the three aligned stages in sequence.
+    Recordings are grouped by their session-level reference labels (Sec. 2.1).
+    Window probabilities are interpolated to ``points`` positions per recording.
+    Lines show the means across recordings in each group and bands show the SEM.
+    Panel (a) shows recovery-labelled recordings. Panel (b) places the three
+    group summaries in sequence, with intervals between recordings omitted.
     """
     run_dir = Path(run_dir)
     eval_dir = run_dir / "evaluation"
@@ -121,10 +117,10 @@ def plot_state_probability_trajectories(run_dir: str | Path, *, points: int = 10
         draw(ax_b, stage, float(stage))
     for boundary in sorted(stage_data)[:-1]:
         ax_b.axvline(boundary + 1, color="#555555", ls="--", lw=1.0)
-    ax_b.set_title(f"(b) Aligned stages ({sum(value[2] for value in stage_data.values())} recordings)", fontsize=10)
+    ax_b.set_title(f"(b) Reference-state groups ({sum(value[2] for value in stage_data.values())} recordings)", fontsize=10)
 
-    ax_a.set_xlabel("Normalized recovery-stage duration")
-    ax_b.set_xlabel("Aligned stage (normalized duration within each stage)")
+    ax_a.set_xlabel("Normalized position within recovery recordings")
+    ax_b.set_xlabel("Normalized within-recording position by reference state")
     ax_b.set_xlim(0.0, float(max(stage_data) + 1) if stage_data else 1.0)
     ax_a.set_xlim(0.0, 1.0)
     ax_a.set_ylim(0.0, 1.0)
